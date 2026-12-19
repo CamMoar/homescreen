@@ -1,0 +1,12 @@
+{
+  "name": "homescreen",
+  "version": "1.0.0",
+  "appName": "Home Screen",
+  "description": "A tvOS-style home screen served from your own server. Opens installed apps and TizenBrew modules.",
+  "packageType": "mods",
+  "websiteURL": "http://10.0.3.8:8790/",
+  "main": "inject.js",
+  "serviceFile": "service.js",
+  "keys": [],
+  "license": "MIT"
+}
