@@ -2,8 +2,28 @@
    Listens on 127.0.0.1:8099 only, for the home screen page:
      GET /ping          -> { ok: true }
      GET /apps          -> [{ id, name }] of every installed app
-     GET /launch/<id>   -> opens that app */
+     GET /launch/<id>   -> opens that app; when it later closes (Back out of
+                           Kayo, say), TizenBrew and the home screen come back */
 var http = require('http');
+
+/* after we open an app, watch it: once it has run and is gone, reopen TizenBrew
+   (resuming it shows the home screen just as it was) */
+var watching = null, seen = false, since = 0;
+function home() {
+  try { tizen.application.launch(tizen.application.getAppInfo().packageId + '.TizenBrewStandalone'); } catch (e) {}
+}
+setInterval(function () {
+  if (!watching) return;
+  if (Date.now() - since > 6 * 3600 * 1000) { watching = null; return; }
+  try {
+    tizen.application.getAppsContext(function (list) {
+      var running = false;
+      for (var i = 0; i < list.length; i++) if (list[i].appId === watching) running = true;
+      if (running) seen = true;
+      else if (seen) { watching = null; home(); }
+    }, function () {});
+  } catch (e) { watching = null; }
+}, 2000);
 
 function send(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
@@ -21,7 +41,10 @@ var server = http.createServer(function (req, res) {
       }, function (e) { send(res, 500, { error: e.message }); });
     }
     if (m) {
-      return tizen.application.launch(m[1], function () { send(res, 200, { ok: true }); },
+      return tizen.application.launch(m[1], function () {
+        watching = m[1]; seen = false; since = Date.now();
+        send(res, 200, { ok: true });
+      },
         function (e) { send(res, 500, { error: e.message }); });
     }
   } catch (e) { return send(res, 500, { error: String(e && e.message || e) }); }
