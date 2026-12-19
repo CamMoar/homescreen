@@ -3,15 +3,47 @@
      GET /ping          -> { ok: true }
      GET /apps          -> [{ id, name }] of every installed app
      GET /launch/<id>   -> opens that app; when it later closes (Back out of
-                           Kayo, say), TizenBrew and the home screen come back */
+                           Kayo, say), TizenBrew and the home screen come back
+   It also brings the home screen up when the projector wakes from standby. */
 var http = require('http');
 
 /* after we open an app, watch it: once it has run and is gone, reopen TizenBrew
    (resuming it shows the home screen just as it was) */
 var watching = null, seen = false, since = 0;
+function tb() { return tizen.application.getAppInfo().packageId + '.TizenBrewStandalone'; }
 function home() {
-  try { tizen.application.launch(tizen.application.getAppInfo().packageId + '.TizenBrewStandalone'); } catch (e) {}
+  try { tizen.application.launch(tb()); } catch (e) {}
 }
+
+/* diagnostics, to the same log the page writes to */
+function report(ev, data) {
+  try {
+    http.get('http://10.0.3.8:8790/log?e=' + encodeURIComponent(ev) + '&d=' +
+      encodeURIComponent(JSON.stringify(data || {})) + '&t=' + Date.now()).on('error', function () {});
+  } catch (e) {}
+}
+
+/* Standby freezes this service. A tick that comes far later than due means the
+   projector has just woken: open TizenBrew straight into the Home Screen module
+   (a fresh TizenBrew opens it from this app-control data; a running one just
+   comes forward, and the page in it takes itself home). */
+function wake(gap) {
+  watching = null;
+  report('svc-wake', { gap: Math.round(gap / 1000) });
+  try {
+    var data = [new tizen.ApplicationControlData('module', [JSON.stringify({ moduleName: 'cammoar/homescreen', moduleType: 'gh' })])];
+    tizen.application.launchAppControl(
+      new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/default', null, null, null, data),
+      tb(), function () {}, function (e) { report('svc-wake-fail', { error: e.message }); home(); });
+  } catch (e) { report('svc-wake-fail', { error: String(e && e.message || e) }); home(); }
+}
+var tick = Date.now();
+setInterval(function () {
+  var now = Date.now(), gap = now - tick;
+  tick = now;
+  if (gap > 60000) setTimeout(function () { wake(gap); }, 3000);   /* let the system settle first */
+}, 5000);
+report('svc-start', {});
 setInterval(function () {
   if (!watching) return;
   if (Date.now() - since > 6 * 3600 * 1000) { watching = null; return; }
