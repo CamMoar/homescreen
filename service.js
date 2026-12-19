@@ -13,7 +13,7 @@ function send(res, code, body) {
 var server = http.createServer(function (req, res) {
   var path = decodeURIComponent(req.url.split('?')[0]);
   var m = /^\/launch\/(.+)$/.exec(path);
-  if (path === '/ping') return send(res, 200, { ok: true });
+  if (path === '/ping') return send(res, 200, { ok: true, tizen: typeof tizen !== 'undefined' && !!tizen.application });
   if (path === '/apps') {
     return tizen.application.getAppsInfo(function (list) {
       send(res, 200, list.map(function (a) { return { id: a.id, name: a.name }; }));
