@@ -6,7 +6,7 @@
   "packageType": "mods",
   "websiteURL": "http://10.0.3.8:8790/",
   "main": "inject.js",
-  "serviceFile": "service.js",
+  "serviceFile": "service-2.js",
   "keys": [],
   "license": "MIT"
 }
