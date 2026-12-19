@@ -14,15 +14,17 @@ var server = http.createServer(function (req, res) {
   var path = decodeURIComponent(req.url.split('?')[0]);
   var m = /^\/launch\/(.+)$/.exec(path);
   if (path === '/ping') return send(res, 200, { ok: true, tizen: typeof tizen !== 'undefined' && !!tizen.application });
-  if (path === '/apps') {
-    return tizen.application.getAppsInfo(function (list) {
-      send(res, 200, list.map(function (a) { return { id: a.id, name: a.name }; }));
-    }, function (e) { send(res, 500, { error: e.message }); });
-  }
-  if (m) {
-    return tizen.application.launch(m[1], function () { send(res, 200, { ok: true }); },
-      function (e) { send(res, 500, { error: e.message }); });
-  }
+  try {                      /* a throw here would take TizenBrew's whole service down */
+    if (path === '/apps') {
+      return tizen.application.getAppsInfo(function (list) {
+        send(res, 200, list.map(function (a) { return { id: a.id, name: a.name }; }));
+      }, function (e) { send(res, 500, { error: e.message }); });
+    }
+    if (m) {
+      return tizen.application.launch(m[1], function () { send(res, 200, { ok: true }); },
+        function (e) { send(res, 500, { error: e.message }); });
+    }
+  } catch (e) { return send(res, 500, { error: String(e && e.message || e) }); }
   send(res, 404, { error: 'not found' });
 });
 server.on('error', function () { /* already listening from an earlier launch */ });
